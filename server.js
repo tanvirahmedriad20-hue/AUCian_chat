@@ -341,4 +341,4 @@ initDb()
     loadSettings().finally(() => {
       server.listen(PORT, () => console.log(`AUCIAN (PG) running on http://localhost:${PORT}`));
     });
-  });
+  });  
