@@ -44,12 +44,26 @@ function requireHost(req, res, next) {
 async function loadSettings() {
   try {
     const r = await pool.query("SELECT * FROM host_settings WHERE id = 1");
-    if (r.rows[0]) settings = { ...DEFAULT_SETTINGS, ...r.rows[0] };
+    if (r.rows[0]?.data) settings = { ...DEFAULT_SETTINGS, ...r.rows[0].data };
   } catch (e) {
     console.error("DB load warning:", e.message);
   }
 }
+async function initDb() {
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS host_settings (
+      id INTEGER PRIMARY KEY,
+      data JSONB NOT NULL DEFAULT '{}'::jsonb,
+      updated_at TIMESTAMPTZ DEFAULT NOW()
+    );
+  `);
 
+  await pool.query(`
+    INSERT INTO host_settings (id, data)
+    VALUES (1, '{}'::jsonb)
+    ON CONFLICT (id) DO NOTHING;
+  `);
+}
 function normalizeShortSlang(input) {
   return String(input || "")
     .toLowerCase()
@@ -321,6 +335,10 @@ app.get("*", (_req, res) => {
   res.sendFile(path.join(__dirname, "public", "index.html"));
 });
 
-loadSettings().finally(() => {
-  server.listen(PORT, () => console.log(`AUCIAN (PG) running on http://localhost:${PORT}`));
-}); 
+initDb()
+  .catch((e) => console.error("DB init warning:", e.message))
+  .finally(() => {
+    loadSettings().finally(() => {
+      server.listen(PORT, () => console.log(`AUCIAN (PG) running on http://localhost:${PORT}`));
+    });
+  });
